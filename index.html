@@ -1,0 +1,2325 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Firefighter — Hose Down the Blaze</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        min-height: 100vh;
+        margin: 0;
+        overflow: hidden;
+        background:
+          radial-gradient(ellipse at 50% 12%, rgba(255, 215, 144, 0.18), transparent 35%),
+          linear-gradient(#526b7b 0, #9b8872 55%, #353d42 55%, #20272d 100%);
+        user-select: none;
+      }
+
+      #game {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        cursor: crosshair;
+      }
+
+      #hud {
+        position: absolute;
+        z-index: 10;
+        top: 18px;
+        left: 50%;
+        width: min(760px, calc(100% - 24px));
+        transform: translateX(-50%);
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: center;
+        padding: 12px 16px;
+        border: 2px solid rgba(255, 255, 255, 0.14);
+        border-radius: 14px;
+        background: rgba(9, 18, 35, 0.82);
+        font-size: clamp(0.65rem, 1.8vw, 0.92rem);
+        font-weight: 800;
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+      }
+
+      #hud strong { color: #ffd166; font-variant-numeric: tabular-nums; }
+      #hud span { white-space: nowrap; }
+
+      #skyline {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 17vh;
+        height: 48vh;
+        opacity: 0.72;
+        background:
+          linear-gradient(90deg, transparent 0 3%, #554b48 3% 13%, transparent 13% 17%, #60514b 17% 26%, transparent 26% 74%, #665750 74% 84%, transparent 84% 88%, #514b49 88% 97%, transparent 97%);
+        clip-path: polygon(0 100%, 0 23%, 5% 23%, 5% 0, 12% 0, 12% 32%, 17% 32%, 17% 11%, 25% 11%, 25% 100%, 73% 100%, 73% 14%, 79% 14%, 79% 0, 86% 0, 86% 31%, 91% 31%, 91% 16%, 100% 16%, 100% 100%);
+      }
+
+      .tree {
+        position: absolute;
+        z-index: 2;
+        bottom: 10vh;
+        width: 110px;
+        height: 245px;
+        filter: drop-shadow(8px 12px 8px rgba(0, 0, 0, 0.3));
+      }
+
+      .tree::before {
+        content: "";
+        position: absolute;
+        left: 46px;
+        bottom: 0;
+        width: 20px;
+        height: 115px;
+        border-radius: 12px 12px 2px 2px;
+        background: linear-gradient(90deg, #533b2d, #896044 48%, #4a352a);
+      }
+
+      .tree::after {
+        content: "";
+        position: absolute;
+        left: 5px;
+        bottom: 65px;
+        width: 100px;
+        height: 165px;
+        border-radius: 50% 50% 42% 42%;
+        background:
+          radial-gradient(ellipse at 50% 20%, #52744d 0 25%, transparent 26%),
+          radial-gradient(ellipse at 25% 45%, #355943 0 29%, transparent 30%),
+          radial-gradient(ellipse at 72% 45%, #416b49 0 33%, transparent 34%),
+          radial-gradient(ellipse at 50% 70%, #294b39 0 38%, transparent 39%);
+      }
+
+      #tree-left { left: 1vw; transform: scale(1.05); }
+      #tree-right { right: 1vw; transform: scale(0.9); }
+
+      .street-building {
+        position: absolute;
+        z-index: 1;
+        bottom: 10vh;
+        width: clamp(100px, 17vw, 220px);
+        height: 44vh;
+        border: 6px solid #473d3a;
+        background:
+          repeating-linear-gradient(0deg, transparent 0 78px, rgba(42, 37, 37, 0.58) 79px 85px),
+          repeating-linear-gradient(90deg, transparent 0 67px, rgba(42, 37, 37, 0.58) 68px 74px),
+          linear-gradient(100deg, #8b7668, #b19a83 48%, #79675e);
+        box-shadow: inset 12px 0 18px rgba(0, 0, 0, 0.22), 6px 6px 18px rgba(0, 0, 0, 0.2);
+      }
+
+      .street-building::before {
+        content: "";
+        position: absolute;
+        inset: 18px;
+        background:
+          repeating-linear-gradient(0deg, transparent 0 76px, #403a38 77px 82px),
+          repeating-linear-gradient(90deg, transparent 0 64px, #403a38 65px 70px),
+          repeating-linear-gradient(90deg, #657c7e 0 42px, #deb66a 42px 47px, #657c7e 47px 64px);
+        opacity: 0.82;
+      }
+
+      #left-building { left: -5vw; }
+      #right-building { right: -5vw; height: 37vh; }
+      #left-tower {
+        left: 13vw;
+        width: clamp(110px, 16vw, 220px);
+        height: 72vh;
+        bottom: 10vh;
+        filter: brightness(0.82);
+      }
+
+      #right-tower {
+        right: 13vw;
+        width: clamp(110px, 16vw, 220px);
+        height: 65vh;
+        bottom: 10vh;
+        filter: brightness(0.76);
+      }
+
+      .car {
+        position: absolute;
+        z-index: 6;
+        bottom: 7vh;
+        width: clamp(125px, 20vw, 280px);
+        height: 112px;
+        filter: drop-shadow(2px 8px 5px rgba(0, 0, 0, 0.48));
+      }
+
+      #car-left { left: 4vw; }
+      #car-right { right: 4vw; transform: scaleX(-1); }
+
+      .car-body {
+        position: absolute;
+        left: 3%;
+        bottom: 15px;
+        width: 94%;
+        height: 48px;
+        border: 4px solid #26323a;
+        border-radius: 14px 29px 9px 9px;
+        background: linear-gradient(180deg, #d05b3a 0 18%, #a83227 20% 76%, #612e29 78% 100%);
+        box-shadow: inset 0 5px 5px rgba(255, 205, 162, 0.27);
+      }
+
+      #car-right .car-body {
+        background: linear-gradient(180deg, #9fb6bf 0 18%, #536d7c 20% 76%, #263944 78% 100%);
+      }
+
+      .car-roof {
+        position: absolute;
+        left: 22%;
+        bottom: 57px;
+        width: 57%;
+        height: 36px;
+        clip-path: polygon(16% 0, 77% 0, 100% 100%, 0 100%);
+        border: 3px solid #26323a;
+        background: linear-gradient(115deg, #9eb8c2 0 12%, #314853 15% 80%, #a9c2ca 83%);
+      }
+
+      .car-roof::after {
+        content: "";
+        position: absolute;
+        inset: 4px 8px 3px 8px;
+        background: linear-gradient(110deg, transparent 0 46%, rgba(196, 234, 246, 0.65) 47% 51%, transparent 52%);
+      }
+
+      .car-wheel {
+        position: absolute;
+        z-index: 2;
+        bottom: 1px;
+        left: 17%;
+        width: 40px;
+        height: 40px;
+        border: 7px solid #15191d;
+        border-radius: 50%;
+        background: radial-gradient(circle, #a5b0b4 0 22%, #40494d 24% 43%, #202529 46%);
+      }
+
+      .car-wheel.rear { left: auto; right: 15%; }
+
+      .car-light {
+        position: absolute;
+        right: 2%;
+        bottom: 38px;
+        width: 9px;
+        height: 12px;
+        border-radius: 3px 7px 7px 3px;
+        background: #ffe6a0;
+        box-shadow: 0 0 8px rgba(255, 222, 130, 0.72);
+      }
+
+      #ground {
+        position: absolute;
+        z-index: 5;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 11vh;
+        border-top: 5px solid #736956;
+        background:
+          linear-gradient(90deg, transparent 0 9%, rgba(255,255,255,0.12) 9% 9.3%, transparent 9.3% 19%),
+          repeating-linear-gradient(0deg, #353b3e 0 24px, #303639 25px 28px);
+      }
+
+      #movement {
+        position: absolute;
+        z-index: 12;
+        left: 18px;
+        right: 18px;
+        bottom: 22px;
+        display: flex;
+        justify-content: space-between;
+        pointer-events: none;
+      }
+
+      #movement button {
+        width: 58px;
+        height: 58px;
+        border: 2px solid rgba(255, 255, 255, 0.4);
+        border-radius: 50%;
+        background: rgba(15, 23, 42, 0.65);
+        color: white;
+        font-size: 1.7rem;
+        font-weight: 900;
+        pointer-events: auto;
+        touch-action: none;
+      }
+
+      #movement button:active { background: rgba(245, 158, 11, 0.85); }
+
+      #movement #enter-building {
+        display: none;
+        width: auto;
+        min-width: 90px;
+        height: 44px;
+        padding: 0 14px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.86);
+        font-size: 0.8rem;
+      }
+
+      #movement #enter-building.visible { display: block; }
+      #movement #enter-building:disabled {
+        opacity: 0.62;
+        cursor: not-allowed;
+      }
+
+      #floor-nav {
+        position: absolute;
+        z-index: 11;
+        top: 82px;
+        left: 50%;
+        display: none;
+        align-items: center;
+        gap: 12px;
+        transform: translateX(-50%);
+        padding: 7px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 999px;
+        background: rgba(9, 18, 35, 0.88);
+        box-shadow: 0 7px 22px rgba(0, 0, 0, 0.28);
+      }
+
+      #game.indoors.near-elevator #floor-nav,
+      #game.indoors.near-stairs #floor-nav { display: flex; }
+
+      .transport-group {
+        display: none;
+        align-items: center;
+        gap: 5px;
+      }
+
+      #game.indoors.near-elevator #elevator-controls,
+      #game.indoors.near-stairs #stairs-controls { display: flex; }
+
+      .transport-label {
+        padding: 0 5px;
+        color: #a9bdc7;
+        font-size: 0.68rem;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .floor-button,
+      .stairs-button {
+        border: 0;
+        border-radius: 999px;
+        padding: 8px 10px;
+        background: transparent;
+        color: #d7e4e9;
+        font-size: 0.76rem;
+        font-weight: 800;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      .floor-button.active { background: #e9a23b; color: #18212a; }
+      .stairs-button { background: rgba(255, 255, 255, 0.1); }
+      .floor-button:disabled,
+      .stairs-button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+      @media (max-width: 620px) {
+        #floor-nav {
+          top: 76px;
+          flex-direction: column;
+          align-items: stretch;
+          gap: 4px;
+          padding: 6px;
+          border-radius: 14px;
+        }
+        .transport-group { gap: 2px; }
+        .transport-label { display: block; min-width: 48px; font-size: 0.62rem; }
+        .floor-button, .stairs-button { padding: 8px 7px; font-size: 0.68rem; }
+      }
+
+      #building {
+        position: absolute;
+        z-index: 3;
+        left: 50%;
+        bottom: 11vh;
+        width: min(50vw, 660px);
+        min-width: 290px;
+        height: 77vh;
+        transform: translateX(-50%);
+        border: 6px solid #526b79;
+        border-bottom: 0;
+        border-radius: 2px 2px 0 0;
+        background:
+          linear-gradient(112deg, transparent 0 24%, rgba(204, 239, 255, 0.23) 24.3% 24.8%, transparent 25.2% 55%, rgba(172, 220, 244, 0.12) 55.4% 56%, transparent 56.4%),
+          linear-gradient(90deg, rgba(7, 22, 38, 0.82), transparent 13% 87%, rgba(7, 22, 38, 0.7)),
+          repeating-linear-gradient(0deg, transparent 0 76px, rgba(174, 202, 212, 0.7) 77px 81px),
+          repeating-linear-gradient(90deg, transparent 0 65px, rgba(164, 196, 209, 0.75) 66px 70px),
+          repeating-linear-gradient(90deg, #123247 0 28px, #2a5970 29px 31px, #102b40 32px 63px, #8ba3ad 64px 69px);
+        background-size: 100% 100%, 100% 100%, 100% 80px, 70px 100%, 70px 80px;
+        box-shadow: inset 24px 0 38px rgba(10, 23, 31, 0.32), inset -24px 0 38px rgba(10, 23, 31, 0.36), 0 0 52px rgba(104, 189, 225, 0.18), 0 0 40px rgba(0, 0, 0, 0.35);
+      }
+
+      #building::after {
+        content: "";
+        position: absolute;
+        z-index: 4;
+        left: -7px;
+        right: -7px;
+        top: -42px;
+        height: 44px;
+        clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%);
+        border-top: 5px solid #c0d0d5;
+        background: linear-gradient(180deg, #344e5b 0 18%, #91a7af 20% 26%, #1c394b 27% 100%);
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.45);
+      }
+
+      #building::before {
+        content: "";
+        position: absolute;
+        z-index: 3;
+        left: 50%;
+        bottom: 0;
+        width: 108px;
+        height: 94px;
+        transform: translateX(-50%);
+        border: 7px solid #526b79;
+        border-bottom: 0;
+        background:
+          linear-gradient(90deg, transparent 48%, #90aab5 49% 51%, transparent 52%),
+          linear-gradient(0deg, #091a25 0 15%, transparent 16%),
+          linear-gradient(110deg, #416578, #112b3c 75%);
+        box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.45);
+      }
+
+      .tower-crown {
+        position: absolute;
+        z-index: 5;
+        top: -57px;
+        left: 23%;
+        width: 54%;
+        height: 58px;
+        clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%);
+        background:
+          linear-gradient(90deg, transparent 0 8%, #a9c5d0 9% 11%, transparent 12% 88%, #9db8c4 89% 91%, transparent 92%),
+          linear-gradient(180deg, #152e3f 0 30%, #54717e 31% 37%, #263f4c 38%);
+        box-shadow: 0 0 18px rgba(125, 206, 235, 0.35);
+      }
+
+      .tower-crown::before {
+        content: "";
+        position: absolute;
+        left: 49%;
+        bottom: 100%;
+        width: 3px;
+        height: 34px;
+        background: linear-gradient(#d5e5e9, #66838f);
+        box-shadow: 0 0 8px rgba(211, 240, 255, 0.75);
+      }
+
+      .tower-crown span {
+        position: absolute;
+        left: 18%;
+        right: 18%;
+        bottom: 9px;
+        height: 5px;
+        background: #89d6ed;
+        box-shadow: 0 0 10px #52c3eb;
+      }
+
+      #building.burning {
+        box-shadow: 0 0 18px rgba(255, 87, 22, 0.2);
+      }
+
+      .building-fire {
+        position: absolute;
+        z-index: 4;
+        inset: 0;
+        overflow: hidden;
+        opacity: 0;
+        background:
+          radial-gradient(ellipse at 50% 100%, rgba(255, 87, 13, 0.42), transparent 18%),
+          radial-gradient(ellipse at 50% 88%, rgba(29, 22, 19, 0.42), transparent 22%);
+        pointer-events: none;
+        transition: opacity 800ms ease;
+      }
+
+      #building.burning .building-fire { opacity: 1; }
+      #game.outside-cleared:not(.indoors) #building .building-fire,
+      #game.outside-cleared:not(.indoors) .flame[data-scene="outside"] { display: none; }
+
+      .building-fire::before {
+        content: "";
+        position: absolute;
+        left: 50%;
+        bottom: 0;
+        width: clamp(170px, 24vw, 270px);
+        height: clamp(135px, 23vh, 195px);
+        clip-path: polygon(0 100%, 0 74%, 8% 83%, 16% 53%, 23% 73%, 31% 29%, 39% 69%, 47% 8%, 55% 67%, 64% 34%, 72% 78%, 81% 23%, 89% 72%, 96% 48%, 100% 100%);
+        background:
+          radial-gradient(ellipse at 50% 86%, #fff2aa 0 4%, transparent 42%),
+          linear-gradient(0deg, #792114, #ec4918 43%, #ff9a27 76%, rgba(255, 209, 99, 0.38));
+        filter: drop-shadow(0 0 16px rgba(255, 85, 22, 0.72));
+        transform-origin: 50% 100%;
+        transform: translateX(-50%);
+        animation: building-flare 1.1s ease-in-out infinite alternate;
+      }
+
+      .building-fire::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        bottom: 92px;
+        width: clamp(130px, 19vw, 210px);
+        height: clamp(110px, 21vh, 175px);
+        transform: translateX(-50%);
+        background:
+          radial-gradient(ellipse at 50% 85%, rgba(36, 36, 35, 0.6), transparent 36%),
+          radial-gradient(ellipse at 43% 58%, rgba(49, 49, 47, 0.46), transparent 43%),
+          radial-gradient(ellipse at 58% 29%, rgba(62, 61, 58, 0.28), transparent 47%);
+        filter: blur(11px);
+        animation: plume-rise 3.6s ease-in-out infinite alternate;
+      }
+
+      @keyframes plume-rise {
+        from { transform: translate(-50%, 0) scale(0.82); opacity: 0.55; }
+        to { transform: translate(-55%, -52px) scale(1.24); opacity: 0; }
+      }
+
+      #interior {
+        position: absolute;
+        z-index: 3;
+        inset: 0;
+        display: none;
+        overflow: hidden;
+        background:
+          linear-gradient(90deg, rgba(14, 25, 32, 0.72), transparent 12% 88%, rgba(14, 25, 32, 0.76)),
+          repeating-linear-gradient(90deg, transparent 0 158px, rgba(205, 218, 220, 0.12) 160px 164px),
+          linear-gradient(180deg, #344750 0 68%, #686b67 68.2% 69%, #3a4040 69% 100%);
+      }
+
+      #game.indoors #interior { display: block; }
+
+      #game.indoors #skyline,
+      #game.indoors .street-building,
+      #game.indoors .tree,
+      #game.indoors .car,
+      #game.indoors #building,
+      #game.indoors #ground { display: none; }
+
+      .floor-level {
+        position: absolute;
+        inset: 0;
+        display: none;
+      }
+
+      .floor-level.active { display: block; }
+
+      #interior[data-floor="2"] {
+        background:
+          linear-gradient(90deg, rgba(20, 32, 38, 0.62), transparent 12% 88%, rgba(20, 32, 38, 0.68)),
+          linear-gradient(180deg, #596b70 0 68%, #787a74 68.2% 69%, #3b4141 69% 100%);
+      }
+
+      #interior[data-floor="3"] {
+        background:
+          radial-gradient(ellipse at 50% 57%, rgba(255, 239, 177, 0.95) 0 1.5%, rgba(255, 179, 126, 0.66) 5%, transparent 24%),
+          radial-gradient(circle at 12% 13%, rgba(255, 255, 238, 0.9) 0 1px, transparent 2px),
+          radial-gradient(circle at 28% 22%, rgba(255, 255, 238, 0.75) 0 1px, transparent 2px),
+          radial-gradient(circle at 72% 15%, rgba(255, 255, 238, 0.8) 0 1px, transparent 2px),
+          radial-gradient(circle at 88% 28%, rgba(255, 255, 238, 0.75) 0 1px, transparent 2px),
+          linear-gradient(180deg, #172b50 0%, #53658d 34%, #c77b8c 63%, #f1b37e 78%, #66777a 79% 100%);
+      }
+
+      #interior[data-floor="3"]::before { display: none; }
+
+      #interior[data-floor="3"]::after {
+        z-index: 4;
+        height: 29vh;
+        border-top: 7px solid #d1d1c4;
+        background: repeating-linear-gradient(0deg, #745d46 0 42px, #a48460 43px 47px);
+      }
+
+      #interior[data-floor="3"] .interior-elevator,
+      #interior[data-floor="3"] .interior-stair-door { bottom: 29vh; }
+      #interior[data-floor="3"] .interior-elevator,
+      #interior[data-floor="3"] .interior-stair-door { z-index: 7; }
+
+      .roof-skyline {
+        position: absolute;
+        z-index: 1;
+        left: 0;
+        right: 0;
+        bottom: 29vh;
+        height: 42vh;
+        opacity: 0.96;
+        background:
+          repeating-linear-gradient(90deg, transparent 0 15px, rgba(255, 218, 147, 0.74) 16px 18px, transparent 19px 27px),
+          repeating-linear-gradient(0deg, transparent 0 14px, rgba(255, 206, 132, 0.45) 15px 16px, transparent 17px 23px),
+          linear-gradient(180deg, #53617b 0%, #1c2a43 100%);
+        clip-path: polygon(0 100%, 0 40%, 5% 40%, 5% 21%, 10% 21%, 10% 35%, 16% 35%, 16% 11%, 22% 11%, 22% 43%, 29% 43%, 29% 24%, 35% 24%, 35% 37%, 42% 37%, 42% 16%, 47% 16%, 47% 35%, 52% 35%, 53% 0, 56% 0, 57% 35%, 62% 35%, 62% 20%, 67% 20%, 67% 42%, 73% 42%, 73% 14%, 80% 14%, 80% 33%, 86% 33%, 86% 8%, 92% 8%, 92% 38%, 97% 38%, 97% 23%, 100% 23%, 100% 100%);
+      }
+
+      .roof-skyline.distant {
+        z-index: 0;
+        height: 29vh;
+        opacity: 0.62;
+        background:
+          repeating-linear-gradient(90deg, transparent 0 19px, rgba(255, 219, 151, 0.75) 20px 21px, transparent 22px 33px),
+          linear-gradient(180deg, #61718a, #293955);
+        clip-path: polygon(0 100%, 0 41%, 8% 41%, 8% 18%, 16% 18%, 16% 50%, 23% 50%, 23% 27%, 31% 27%, 31% 43%, 38% 43%, 38% 12%, 46% 12%, 46% 48%, 54% 48%, 54% 24%, 62% 24%, 62% 44%, 70% 44%, 70% 15%, 79% 15%, 79% 42%, 88% 42%, 88% 20%, 96% 20%, 96% 39%, 100% 39%, 100% 100%);
+      }
+
+      .cafe-canopy {
+        position: absolute;
+        z-index: 2;
+        left: 20%;
+        top: 24vh;
+        width: min(38vw, 430px);
+        height: 54px;
+        border: 5px solid #31434a;
+        border-radius: 12px 12px 2px 2px;
+        background: repeating-linear-gradient(90deg, #eee0be 0 35px, #a64c38 36px 67px);
+        box-shadow: 0 12px 18px rgba(0, 0, 0, 0.3);
+      }
+
+      .cafe-counter {
+        position: absolute;
+        z-index: 2;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        height: 88px;
+        border: 5px solid #3a3028;
+        border-radius: 7px 7px 2px 2px;
+        background: linear-gradient(#bd8c57 0 18%, #584235 20% 100%);
+        color: #ffe4ae;
+        font-size: 13px;
+        font-weight: 900;
+        letter-spacing: 0.16em;
+        padding: 27px 12px;
+        text-align: center;
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.32);
+      }
+
+      .cafe-server {
+        position: absolute;
+        z-index: 6;
+        left: 27%;
+        bottom: 31vh;
+        width: clamp(130px, 22vw, 270px);
+        height: 176px;
+      }
+
+      .lobby-person.cafe-waiter {
+        z-index: 1;
+        bottom: 30px;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+
+      .lobby-person.receptionist.cafe-waiter .person-arm.left { top: 54px; transform: rotate(30deg); }
+      .lobby-person.receptionist.cafe-waiter .person-arm.right { top: 54px; transform: rotate(-30deg); }
+
+      .waiter-tray {
+        position: absolute;
+        z-index: 3;
+        top: 84px;
+        left: 12px;
+        width: 43px;
+        height: 7px;
+        border: 1px solid #d5d2c7;
+        border-radius: 50%;
+        background: linear-gradient(#e9e3d4, #a9a69a);
+        box-shadow: 0 2px 3px rgba(0, 0, 0, 0.35);
+      }
+
+      .cafe-table {
+        position: absolute;
+        z-index: 6;
+        bottom: 29vh;
+        width: clamp(72px, 12vw, 96px);
+        height: 18px;
+        border: 4px solid #433327;
+        border-radius: 50%;
+        background: #d3b184;
+        box-shadow: 0 10px 0 -4px #47382b;
+      }
+
+      .cafe-table::after {
+        content: "";
+        position: absolute;
+        left: 42px;
+        top: 11px;
+        width: 8px;
+        height: 44px;
+        background: #42352b;
+        box-shadow: -24px 42px 0 -2px #312c28, 24px 42px 0 -2px #312c28;
+      }
+
+      .cafe-table.left { left: 55%; }
+      .cafe-table.right { left: 74%; }
+
+      .cafe-plate {
+        position: absolute;
+        top: -8px;
+        left: 20px;
+        width: 34px;
+        height: 8px;
+        border: 2px solid #e8dfcc;
+        border-radius: 50%;
+        background: #b7c1bc;
+        box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3);
+      }
+
+      .cafe-cup {
+        position: absolute;
+        top: -8px;
+        right: 7px;
+        width: 10px;
+        height: 12px;
+        border: 2px solid #e2d9c7;
+        border-radius: 2px 2px 4px 4px;
+        background: linear-gradient(90deg, #705543, #c59c6f);
+      }
+
+      .cafe-cup::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        right: -6px;
+        width: 5px;
+        height: 5px;
+        border: 1px solid #e2d9c7;
+        border-left: 0;
+        border-radius: 0 5px 5px 0;
+      }
+
+      .cafe-tree {
+        position: absolute;
+        z-index: 5;
+        bottom: 29vh;
+        width: 78px;
+        height: 142px;
+      }
+
+      .cafe-tree.left { left: 42%; }
+      .cafe-tree.right { left: 86%; }
+
+      .cafe-tree-crown {
+        position: absolute;
+        top: 0;
+        left: 6px;
+        width: 68px;
+        height: 78px;
+        border-radius: 48%;
+        background:
+          radial-gradient(ellipse at 30% 45%, #6f9a59 0 22%, transparent 24%),
+          radial-gradient(ellipse at 67% 38%, #507f4c 0 28%, transparent 30%),
+          radial-gradient(ellipse at 50% 70%, #3c6b44 0 34%, transparent 36%),
+          radial-gradient(ellipse at 52% 43%, #82a966 0 45%, #476d41 70%);
+        filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.3));
+      }
+
+      .cafe-tree-trunk {
+        position: absolute;
+        left: 34px;
+        bottom: 24px;
+        width: 12px;
+        height: 55px;
+        background: linear-gradient(90deg, #503a2a, #9a6a43, #4a3327);
+      }
+
+      .cafe-tree-planter {
+        position: absolute;
+        bottom: 0;
+        left: 2px;
+        width: 74px;
+        height: 30px;
+        border: 4px solid #3c3830;
+        border-radius: 3px 3px 12px 12px;
+        background: linear-gradient(90deg, #72543c, #b08055 50%, #60452f);
+        box-shadow: 0 6px 9px rgba(0, 0, 0, 0.28);
+      }
+
+      .cafe-plant {
+        position: absolute;
+        z-index: 5;
+        bottom: 29vh;
+        width: 64px;
+        height: 66px;
+      }
+
+      .cafe-plant.left { left: 34%; }
+      .cafe-plant.right { left: 68%; }
+
+      .cafe-plant::before {
+        content: "";
+        position: absolute;
+        left: 3px;
+        bottom: 20px;
+        width: 58px;
+        height: 45px;
+        background:
+          radial-gradient(ellipse at 30% 65%, #4f8049 0 28%, transparent 30%),
+          radial-gradient(ellipse at 67% 55%, #709456 0 30%, transparent 32%),
+          radial-gradient(ellipse at 50% 30%, #3c6b43 0 28%, transparent 30%);
+      }
+
+      .cafe-plant::after {
+        content: "";
+        position: absolute;
+        right: 3px;
+        bottom: 0;
+        left: 3px;
+        height: 26px;
+        border: 3px solid #3c3830;
+        border-radius: 2px 2px 10px 10px;
+        background: linear-gradient(90deg, #72543c, #b08055 50%, #60452f);
+      }
+
+      .lobby-person.cafe-customer {
+        z-index: 5;
+        bottom: 25vh;
+        height: 140px;
+      }
+
+      .lobby-person.cafe-customer.customer-left { left: 57%; }
+      .lobby-person.cafe-customer.customer-right { left: 76%; }
+      .cafe-customer .person-leg { display: none; }
+      .cafe-customer .person-arm.left { top: 58px; transform: rotate(68deg); }
+      .cafe-customer .person-arm.right { top: 58px; transform: rotate(-68deg); }
+      .cafe-customer .person-body {
+        background:
+          linear-gradient(90deg, transparent 47%, rgba(232, 224, 198, 0.65) 48% 52%, transparent 53%),
+          linear-gradient(90deg, #62715e, #849077 52%, #4f6254);
+      }
+
+      .cafe-customer.customer-right .person-body {
+        background:
+          linear-gradient(90deg, transparent 47%, rgba(234, 212, 189, 0.56) 48% 52%, transparent 53%),
+          linear-gradient(90deg, #76504a, #986a5a 52%, #61433e);
+      }
+
+      .office-window {
+        position: absolute;
+        top: 17vh;
+        left: 50%;
+        width: min(56vw, 680px);
+        height: 44vh;
+        transform: translateX(-50%);
+        border: 10px solid #28383e;
+        background:
+          linear-gradient(90deg, transparent 49%, #293a40 49.5% 50.5%, transparent 51%),
+          linear-gradient(0deg, transparent 49%, #293a40 49.5% 50.5%, transparent 51%),
+          linear-gradient(180deg, #8ca9b5 0 54%, #626f6e 55% 67%, #3b494a 68%);
+        box-shadow: inset 0 0 18px rgba(15, 27, 32, 0.5);
+      }
+
+      .office-desk {
+        position: absolute;
+        z-index: 4;
+        bottom: 27vh;
+        width: clamp(112px, 22.5vw, 180px);
+        height: 15px;
+        border: 4px solid #332a24;
+        background: linear-gradient(#a77a4b, #5b4431);
+        box-shadow: 0 54px 0 -5px #303536, 22px 15px 0 -5px #292e30, 144px 15px 0 -5px #292e30;
+      }
+
+      .office-desk.left { left: 20%; }
+      .office-desk.right { left: 52%; }
+
+      .lobby-person.office-worker {
+        z-index: 3;
+        bottom: 23vh;
+        height: 145px;
+      }
+
+      .lobby-person.office-worker.worker-left { left: 27%; }
+      .lobby-person.office-worker.worker-right { left: 59.5%; }
+      .office-worker .person-leg { display: none; }
+      .lobby-person.office-worker.scared .person-arm.left { top: 54px; transform: rotate(70deg); }
+      .lobby-person.office-worker.scared .person-arm.right { top: 54px; transform: rotate(-70deg); }
+
+      .office-monitor {
+        position: absolute;
+        left: 50%;
+        bottom: 15px;
+        width: 58px;
+        height: 43px;
+        transform: translateX(-50%);
+        border: 5px solid #20292d;
+        border-radius: 4px;
+        background: linear-gradient(135deg, #7a9c9b, #253b43);
+        box-shadow: 0 45px 0 -18px #222a2e;
+      }
+
+      .office-divider {
+        position: absolute;
+        right: 9%;
+        top: 19vh;
+        width: 20%;
+        height: 43vh;
+        border: 4px solid #304248;
+        background: repeating-linear-gradient(0deg, rgba(207, 220, 216, 0.12) 0 64px, rgba(20, 38, 44, 0.45) 65px 70px);
+      }
+
+      #interior::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 12vh;
+        border-bottom: 8px solid #222f34;
+        background: repeating-linear-gradient(90deg, #52636a 0 130px, #32434a 131px 145px);
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+      }
+
+      #interior::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 31vh;
+        background:
+          linear-gradient(0deg, rgba(14, 18, 19, 0.5), transparent),
+          repeating-linear-gradient(90deg, transparent 0 120px, rgba(198, 205, 201, 0.16) 121px 123px),
+          repeating-linear-gradient(0deg, #555c5b 0 52px, #737773 53px 56px);
+        clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+      }
+
+      .interior-window {
+        position: absolute;
+        top: 19vh;
+        left: 22%;
+        width: min(25vw, 300px);
+        height: 32vh;
+        border: 12px solid #1d2c33;
+        background:
+          linear-gradient(90deg, transparent 49%, #1d2c33 49.5% 50.5%, transparent 51%),
+          linear-gradient(0deg, transparent 49%, #1d2c33 49.5% 50.5%, transparent 51%),
+          linear-gradient(180deg, #7d9cae 0 52%, #576a6d 53% 62%, #333e3e 63%),
+          linear-gradient(90deg, #557287, #b2c7cb);
+        box-shadow: 0 0 30px rgba(151, 196, 218, 0.2), inset 0 0 18px rgba(8, 24, 34, 0.5);
+      }
+
+      .interior-window.secondary {
+        top: 19vh;
+        left: 51%;
+      }
+
+      .lobby-reception {
+        position: absolute;
+        z-index: 6;
+        left: 37%;
+        bottom: 27vh;
+        width: clamp(170px, 22vw, 240px);
+        height: 164px;
+      }
+
+      .lobby-person {
+        position: absolute;
+        z-index: 6;
+        bottom: 20vh;
+        width: 58px;
+        height: 145px;
+      }
+
+      .lobby-person.person-left { left: 20%; }
+      .lobby-person.person-right { left: 65%; }
+      .lobby-person.scared { animation: nervous-shake 1.2s ease-in-out infinite alternate; }
+      .lobby-reception .lobby-person {
+        z-index: 1;
+        bottom: 40px;
+        left: 50%;
+        transform: translateX(-50%);
+      }
+
+      .person-head {
+        position: absolute;
+        z-index: 2;
+        top: 1px;
+        left: 15px;
+        width: 29px;
+        height: 32px;
+        border: 2px solid #5b3b32;
+        border-radius: 48%;
+        background: linear-gradient(90deg, #bd7958, #e6b38d 52%, #b87155);
+      }
+
+      .person-face {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+      }
+
+      .person-face::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background:
+          linear-gradient(12deg, transparent 38%, #573a32 40% 55%, transparent 57%) 3px 6px / 10px 4px no-repeat,
+          linear-gradient(-12deg, transparent 38%, #573a32 40% 55%, transparent 57%) 15px 6px / 10px 4px no-repeat,
+          radial-gradient(ellipse, #272221 0 45%, transparent 52%) 5px 12px / 6px 7px no-repeat,
+          radial-gradient(ellipse, #272221 0 45%, transparent 52%) 17px 12px / 6px 7px no-repeat;
+      }
+
+      .person-face::after {
+        content: "";
+        position: absolute;
+        top: 21px;
+        left: 11px;
+        width: 5px;
+        height: 7px;
+        border: 1px solid #643732;
+        border-radius: 50%;
+        background: #382221;
+      }
+
+      .lobby-person.scared .person-head::before {
+        content: "";
+        position: absolute;
+        top: -2px;
+        left: -1px;
+        width: 100%;
+        height: 10px;
+        border-radius: 12px 12px 4px 4px;
+        background: linear-gradient(105deg, #342b28, #51413a 55%, #302826);
+      }
+
+      .person-body {
+        position: absolute;
+        top: 32px;
+        left: 8px;
+        width: 43px;
+        height: 60px;
+        border: 2px solid rgba(30, 37, 39, 0.72);
+        border-radius: 11px 11px 5px 5px;
+        background:
+          linear-gradient(90deg, transparent 47%, rgba(224, 224, 205, 0.66) 48% 52%, transparent 53%),
+          linear-gradient(90deg, #425f68, #617b7d 52%, #3c5962);
+        clip-path: polygon(18% 0, 82% 0, 100% 100%, 0 100%);
+        box-shadow: inset 0 8px rgba(255, 255, 255, 0.11);
+      }
+
+      .person-body::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 11px;
+        width: 18px;
+        height: 16px;
+        background: #d3d5c9;
+        clip-path: polygon(0 0, 50% 34%, 100% 0, 70% 100%, 50% 62%, 30% 100%);
+      }
+
+      .person-arm {
+        position: absolute;
+        z-index: 1;
+        top: 39px;
+        width: 12px;
+        height: 48px;
+        transform-origin: 50% 7px;
+        border-radius: 8px;
+        background: linear-gradient(90deg, #a9674d, #e1aa83 48%, #c28060);
+        box-shadow: inset 2px 0 rgba(255, 225, 195, 0.2);
+      }
+
+      .person-arm::after {
+        content: "";
+        position: absolute;
+        top: -7px;
+        left: 1px;
+        width: 11px;
+        height: 13px;
+        border-radius: 50%;
+        background: #dca17b;
+      }
+
+      .person-arm.left { left: 5px; }
+      .person-arm.right { right: 5px; }
+      .lobby-person.scared .person-arm.left { transform: rotate(148deg); }
+      .lobby-person.scared .person-arm.right { transform: rotate(-148deg); }
+      .lobby-person.receptionist .person-arm.left { top: 58px; transform: rotate(72deg); }
+      .lobby-person.receptionist .person-arm.right { top: 58px; transform: rotate(-72deg); }
+
+      .person-leg {
+        position: absolute;
+        top: 86px;
+        width: 14px;
+        height: 48px;
+        border-radius: 4px 4px 7px 7px;
+        background: linear-gradient(90deg, #202c32, #38464b 55%, #1c282d);
+      }
+
+      .person-leg::after {
+        content: "";
+        position: absolute;
+        right: -3px;
+        bottom: -3px;
+        left: -3px;
+        height: 9px;
+        border-radius: 3px 6px 4px 4px;
+        background: #171d20;
+      }
+
+      .person-leg.left { left: 15px; }
+      .person-leg.right { right: 14px; }
+
+      .lobby-person.person-right .person-body {
+        background:
+          linear-gradient(90deg, transparent 47%, rgba(234, 212, 189, 0.52) 48% 52%, transparent 53%),
+          linear-gradient(90deg, #67423e, #8b5a4d 52%, #593b3a);
+      }
+
+      .lobby-person.receptionist .person-body {
+        background:
+          linear-gradient(90deg, transparent 47%, rgba(222, 209, 178, 0.62) 48% 52%, transparent 53%),
+          linear-gradient(90deg, #203647, #354f60 52%, #1c3041);
+      }
+      .lobby-person.receptionist .person-head::before {
+        content: "";
+        position: absolute;
+        left: -2px;
+        right: -2px;
+        top: -3px;
+        height: 12px;
+        border-radius: 14px 14px 3px 3px;
+        background: #322c2b;
+      }
+
+      .reception-desk {
+        position: absolute;
+        z-index: 2;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        height: 62px;
+        border: 5px solid #27383d;
+        border-radius: 7px 7px 2px 2px;
+        background: linear-gradient(#9b7958 0 16%, #4b3b31 19% 100%);
+        color: #f2dfbd;
+        font-size: 10px;
+        font-weight: 900;
+        letter-spacing: 0.2em;
+        padding-top: 24px;
+        text-align: center;
+        box-shadow: 0 9px 18px rgba(0, 0, 0, 0.38);
+      }
+
+      @keyframes nervous-shake {
+        from { transform: translateX(-1px) rotate(-1deg); }
+        to { transform: translateX(1px) rotate(1deg); }
+      }
+
+      .interior-elevator {
+        position: absolute;
+        top: auto;
+        bottom: 31vh;
+        right: 7%;
+        width: clamp(100px, 13vw, 155px);
+        height: 45vh;
+        z-index: 3;
+        border: 10px solid #25363e;
+        background:
+          linear-gradient(90deg, transparent 49%, #17282f 49.5% 50.5%, transparent 51%),
+          linear-gradient(90deg, #62747a, #a5b1ae 48%, #53676e);
+        box-shadow: 0 0 0 4px rgba(186, 205, 208, 0.18), 0 15px 28px rgba(0, 0, 0, 0.36);
+      }
+
+      .interior-elevator::before {
+        content: "ELEVATOR";
+        position: absolute;
+        top: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        color: #d7e3df;
+        font-size: 11px;
+        letter-spacing: 0.18em;
+      }
+
+      .interior-sign {
+        position: absolute;
+        top: 15vh;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 8px 14px;
+        border: 1px solid #607c84;
+        border-radius: 4px;
+        background: #233841;
+        color: #d6e5e5;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+      }
+
+      @keyframes building-flare {
+        from { transform: translateX(-50%) scaleY(0.92) skewX(-1deg); }
+        to { transform: translateX(-50%) scaleY(1.05) skewX(2deg); }
+      }
+
+      .window {
+        position: absolute;
+        z-index: 2;
+        width: 12%;
+        height: 6.7%;
+        border: 3px solid #748e99;
+        border-radius: 1px;
+        background:
+          linear-gradient(135deg, rgba(222, 244, 255, 0.56) 0 11%, transparent 12% 55%, rgba(174, 223, 246, 0.21) 56% 59%, transparent 60%),
+          linear-gradient(90deg, transparent 47%, #6f8995 48% 51%, transparent 52%),
+          var(--glass, linear-gradient(#f3bf67, #a76736));
+        box-shadow: inset 0 0 12px rgba(196, 231, 247, 0.34);
+      }
+
+      .window.cool { --glass: linear-gradient(#24516a, #123247); }
+
+      .flame {
+        position: absolute;
+        z-index: 4;
+        width: 54px;
+        height: 72px;
+        transform-origin: 50% 100%;
+        background:
+          radial-gradient(ellipse at 50% 72%, #fff4ad 0 7%, #ffd44f 22%, #ff8a24 45%, transparent 69%),
+          radial-gradient(ellipse at 33% 82%, #fff4ad 0 6%, #ffad2e 29%, transparent 58%),
+          radial-gradient(ellipse at 72% 84%, #ffd653 0 8%, #f04e19 36%, transparent 65%);
+        filter: drop-shadow(0 0 7px rgba(255, 80, 10, 0.68));
+        animation: flicker 470ms infinite alternate ease-in-out;
+      }
+
+      .flame::before,
+      .flame::after {
+        content: "";
+        position: absolute;
+        border-radius: 50% 50% 35% 35%;
+        clip-path: polygon(50% 0, 78% 33%, 100% 61%, 83% 100%, 18% 100%, 0 65%, 28% 42%);
+      }
+
+      .flame::before {
+        left: 7px;
+        bottom: 4px;
+        width: 26px;
+        height: 45px;
+        background: linear-gradient(#ffeb72, #ff6b20 68%, #d93113);
+        transform: rotate(-15deg);
+      }
+
+      .flame::after {
+        right: 5px;
+        bottom: 2px;
+        width: 27px;
+        height: 53px;
+        background: linear-gradient(#fff0a0, #ff951f 61%, #d93113);
+        transform: rotate(12deg);
+      }
+
+      @keyframes flicker {
+        from { transform: scaleX(0.96) scaleY(1.03) skewX(-2deg); }
+        to { transform: scaleX(1.04) scaleY(0.97) skewX(2deg); }
+      }
+
+      .smoke {
+        position: absolute;
+        z-index: 3;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(67, 68, 70, 0.42), rgba(67, 68, 70, 0));
+        pointer-events: none;
+        animation: smoke-rise 2.8s ease-out forwards;
+      }
+
+      @keyframes smoke-rise {
+        to { transform: translate(-10px, -70px) scale(1.8); opacity: 0; }
+      }
+
+      #firefighter {
+        position: absolute;
+        z-index: 8;
+        left: 50%;
+        bottom: 18px;
+        width: 150px;
+        height: 220px;
+        transform: translateX(-50%);
+        pointer-events: none;
+        transition: bottom 320ms ease, transform 320ms ease;
+      }
+
+      .interior-stair-door {
+        position: absolute;
+        top: auto;
+        bottom: 31vh;
+        left: 7%;
+        width: clamp(92px, 12vw, 140px);
+        height: 45vh;
+        z-index: 3;
+        border: 8px solid #26363d;
+        background:
+          linear-gradient(90deg, transparent 0 78%, #bbc4c0 79% 81%, transparent 82%),
+          linear-gradient(135deg, #53676d, #273940 72%);
+        box-shadow: inset 0 0 0 2px #899796, 8px 12px 22px rgba(0, 0, 0, 0.38);
+        color: #e0e9e5;
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.16em;
+        line-height: 1.5;
+        padding: 18px 10px;
+        text-align: center;
+      }
+
+      .interior-light {
+        position: absolute;
+        top: 13vh;
+        left: 28%;
+        width: 22vw;
+        max-width: 290px;
+        height: 8px;
+        border-radius: 50%;
+        background: #e3efdb;
+        box-shadow: 0 0 14px 5px rgba(220, 244, 215, 0.42), 0 16px 42px rgba(234, 241, 209, 0.12);
+      }
+
+      #firefighter.inside {
+        z-index: 8;
+        bottom: 18px;
+        transform: translateX(-50%);
+      }
+
+      #head {
+        position: absolute;
+        z-index: 3;
+        left: 52px;
+        top: 34px;
+        width: 46px;
+        height: 48px;
+        border: 4px solid #44271c;
+        border-radius: 45% 45% 48% 48%;
+        background: linear-gradient(90deg, #c98b5d 0 20%, #f2bd87 20% 78%, #b9794f 78%);
+      }
+
+      #head::before {
+        content: "";
+        position: absolute;
+        left: 2px;
+        top: 8px;
+        width: 34px;
+        height: 16px;
+        border: 2px solid #26343b;
+        border-radius: 4px 4px 10px 10px;
+        background: linear-gradient(135deg, #bde8ed, #42636a 55%, #192b31);
+        box-shadow: 0 2px 3px rgba(0, 0, 0, 0.55);
+      }
+
+      #head::after {
+        content: "";
+        position: absolute;
+        left: 13px;
+        bottom: -3px;
+        width: 15px;
+        height: 12px;
+        border-radius: 2px 2px 7px 7px;
+        background: #5b463a;
+        border: 2px solid #342a25;
+      }
+
+      #helmet {
+        position: absolute;
+        z-index: 5;
+        left: 37px;
+        top: 11px;
+        width: 82px;
+        height: 35px;
+        border-radius: 38px 38px 10px 10px;
+        background: linear-gradient(#facc15 0 72%, #ca8a04 72%);
+        border: 4px solid #713f12;
+        box-shadow: 0 5px 0 #3f2d20;
+      }
+
+      #helmet::after {
+        content: "";
+        position: absolute;
+        right: -18px;
+        bottom: -9px;
+        width: 50px;
+        height: 11px;
+        border-radius: 3px 10px 10px 3px;
+        background: #1a1f26;
+        border: 3px solid #713f12;
+      }
+
+      #helmet::before {
+        content: "";
+        position: absolute;
+        left: 29px;
+        top: -13px;
+        width: 18px;
+        height: 14px;
+        border-radius: 5px 5px 0 0;
+        background: #713f12;
+      }
+
+      #body {
+        position: absolute;
+        z-index: 3;
+        left: 30px;
+        bottom: 49px;
+        width: 90px;
+        height: 111px;
+        border: 5px solid #1f2937;
+        border-radius: 22px 22px 12px 12px;
+        background:
+          linear-gradient(90deg, #3d4650 0 11%, transparent 11% 48%, #613d22 49% 51%, transparent 52% 89%, #252d35 89%),
+          linear-gradient(0deg, #65401f 0 13%, transparent 13%),
+          repeating-linear-gradient(0deg, #9b511f 0 20px, #facc15 20px 27px, #99501e 27px 39px);
+        box-shadow: inset 0 0 10px rgba(255, 197, 67, 0.25), 0 3px 4px rgba(0, 0, 0, 0.35);
+      }
+
+      #body::before {
+        content: "";
+        position: absolute;
+        left: 3px;
+        top: 25px;
+        width: 74px;
+        height: 12px;
+        border-top: 3px solid #fef3c7;
+        border-bottom: 3px solid #fef3c7;
+        background: #d99a22;
+        box-shadow: 0 0 5px rgba(250, 204, 21, 0.7);
+      }
+
+      #body::after {
+        content: "";
+        position: absolute;
+        z-index: 4;
+        left: 7px;
+        bottom: 7px;
+        width: 23px;
+        height: 25px;
+        border: 3px solid #382719;
+        border-radius: 4px;
+        background: linear-gradient(90deg, #334155 0 70%, #94a3b8 72% 82%, #334155 84%);
+      }
+
+      .jacket-pocket {
+        position: absolute;
+        top: 50px;
+        width: 23px;
+        height: 23px;
+        border: 2px solid #5b351e;
+        border-radius: 3px 3px 6px 6px;
+        background: linear-gradient(#d0832f 0 28%, #a65820 30%);
+        box-shadow: inset 0 0 4px rgba(255, 213, 112, 0.35);
+      }
+
+      .jacket-pocket::before {
+        content: "";
+        position: absolute;
+        left: -2px;
+        right: -2px;
+        top: 0;
+        height: 5px;
+        border-bottom: 1px solid #facc15;
+        background: #e3a331;
+      }
+
+      .pocket-left { left: 7px; }
+      .pocket-right { right: 7px; }
+
+      .arm {
+        position: absolute;
+        width: 51px;
+        height: 27px;
+        border: 4px solid #29313a;
+        border-radius: 14px;
+        background: repeating-linear-gradient(0deg, #9b511f 0 10px, #facc15 10px 15px, #99501e 15px 24px);
+      }
+
+      .arm-back {
+        z-index: 2;
+        left: 5px;
+        top: 91px;
+        transform: rotate(19deg);
+      }
+
+      .arm-front {
+        z-index: 4;
+        left: 91px;
+        top: 97px;
+        width: 48px;
+        transform: rotate(-17deg);
+      }
+
+      #legs {
+        position: absolute;
+        z-index: 2;
+        left: 39px;
+        bottom: 15px;
+        display: flex;
+        gap: 5px;
+      }
+
+      .leg {
+        width: 32px;
+        height: 58px;
+        border: 4px solid #252b33;
+        border-radius: 5px 5px 9px 9px;
+        background:
+          linear-gradient(0deg, transparent 0 27%, #facc15 28% 35%, #fff0a5 36% 39%, transparent 40%),
+          linear-gradient(90deg, #74401e, #a45b25 50%, #693b20);
+        box-shadow: inset 0 -9px 0 rgba(43, 34, 28, 0.35);
+      }
+
+      #boots {
+        position: absolute;
+        z-index: 3;
+        left: 34px;
+        bottom: 5px;
+        display: flex;
+        gap: 10px;
+      }
+
+      .boot {
+        width: 39px;
+        height: 22px;
+        border: 4px solid #171b20;
+        border-radius: 6px 12px 5px 5px;
+        background: linear-gradient(#3f4140 0 68%, #17191c 69%);
+        box-shadow: 0 4px 0 #101214;
+      }
+
+      #hose {
+        position: absolute;
+        z-index: 9;
+        left: 92px;
+        top: 109px;
+        width: 8px;
+        height: 8px;
+        transform-origin: 4px 4px;
+        pointer-events: none;
+      }
+
+      #hose::before {
+        content: "";
+        position: absolute;
+        left: 4px;
+        top: -3px;
+        width: 54px;
+        height: 14px;
+        border-radius: 8px;
+        background: #e2e8f0;
+        border: 3px solid #64748b;
+      }
+
+      #hose::after {
+        content: "";
+        position: absolute;
+        left: 57px;
+        top: -7px;
+        width: 16px;
+        height: 22px;
+        border: 3px solid #1f2937;
+        border-radius: 3px 8px 8px 3px;
+        background: linear-gradient(90deg, #94a3b8 0 35%, #e2e8f0 35%);
+      }
+
+      #water-stream {
+        position: absolute;
+        z-index: 6;
+        height: 19px;
+        transform-origin: 0 50%;
+        clip-path: polygon(0 39%, 12% 24%, 29% 33%, 48% 16%, 66% 25%, 84% 8%, 100% 32%, 100% 69%, 82% 90%, 63% 74%, 44% 88%, 25% 68%, 11% 78%, 0 61%);
+        background:
+          repeating-linear-gradient(0deg, transparent 0 4px, rgba(225, 250, 255, 0.2) 5px 7px),
+          linear-gradient(90deg, rgba(245, 253, 255, 0.98), rgba(137, 222, 255, 0.9) 35%, rgba(58, 174, 239, 0.56) 78%, rgba(114, 221, 255, 0.08));
+        filter: drop-shadow(0 0 5px rgba(131, 224, 255, 0.9));
+        opacity: 0;
+        pointer-events: none;
+        animation: water-flow 180ms linear infinite;
+      }
+
+      #game.spraying #water-stream { opacity: 0.9; }
+
+      @keyframes water-flow {
+        to { background-position: 0 7px, 0 0; }
+      }
+
+      #air-pack {
+        position: absolute;
+        z-index: 1;
+        left: 9px;
+        bottom: 48px;
+        width: 38px;
+        height: 105px;
+        border: 5px solid #111827;
+        border-radius: 18px 18px 12px 12px;
+        background:
+          linear-gradient(90deg, #25313b 0 18%, #8999a3 20% 32%, #52616b 35% 68%, #9cabb2 70% 82%, #27333d 84%),
+          #475569;
+        box-shadow: 4px 0 0 #d97706, inset 0 0 12px rgba(255, 255, 255, 0.22);
+      }
+
+      #air-pack::before {
+        content: "";
+        position: absolute;
+        right: -9px;
+        top: 8px;
+        width: 13px;
+        height: 13px;
+        border: 3px solid #1f2937;
+        border-radius: 50%;
+        background: #dbeafe;
+      }
+
+      #air-pack::after {
+        content: "";
+        position: absolute;
+        right: -8px;
+        top: 28px;
+        width: 7px;
+        height: 49px;
+        border-right: 3px solid #e5b05c;
+        border-radius: 50%;
+      }
+
+      #air-hose {
+        position: absolute;
+        z-index: 2;
+        left: 29px;
+        top: 67px;
+        width: 49px;
+        height: 43px;
+        border-top: 4px solid #202a31;
+        border-right: 4px solid #202a31;
+        border-radius: 0 58% 25% 0;
+        transform: rotate(7deg);
+        filter: drop-shadow(1px 1px 1px rgba(0, 0, 0, 0.5));
+      }
+
+      #glove {
+        position: absolute;
+        z-index: 6;
+        left: 118px;
+        top: 101px;
+        width: 30px;
+        height: 30px;
+        border: 4px solid #111827;
+        border-radius: 50% 50% 42% 42%;
+        background: #7c3f1d;
+      }
+
+      .drop {
+        position: absolute;
+        z-index: 7;
+        width: var(--drop-size, 8px);
+        height: calc(var(--drop-size, 8px) * 1.65);
+        border-radius: 70% 35% 65% 45%;
+        background: linear-gradient(135deg, #fff 5%, #b8f0ff 42%, #35a9ef);
+        box-shadow: 0 0 7px rgba(125, 221, 255, 0.8);
+        pointer-events: none;
+      }
+
+      .splash {
+        position: absolute;
+        z-index: 6;
+        width: 40px;
+        height: 40px;
+        border: 3px solid rgba(205, 244, 255, 0.9);
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(210, 248, 255, 0.46), transparent 68%);
+        box-shadow: 0 0 14px rgba(122, 220, 255, 0.7);
+        pointer-events: none;
+        animation: splash-out 380ms ease-out forwards;
+      }
+
+      @keyframes splash-out {
+        to { transform: scale(2.1); opacity: 0; }
+      }
+
+      #overlay {
+        position: absolute;
+        z-index: 20;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: rgba(7, 12, 24, 0.78);
+      }
+
+      #overlay.hidden { display: none; }
+
+      #panel {
+        width: min(430px, calc(100% - 32px));
+        padding: 28px;
+        text-align: center;
+        border: 2px solid rgba(255, 255, 255, 0.15);
+        border-radius: 18px;
+        background: #17243a;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+      }
+
+      #panel h1 { margin: 0 0 8px; }
+      #panel p { margin: 0 0 20px; color: #cbd5e1; }
+
+      #start {
+        border: 0;
+        border-radius: 999px;
+        padding: 13px 24px;
+        background: #ef4444;
+        color: white;
+        font-weight: 900;
+        cursor: pointer;
+      }
+
+      #start:hover { background: #dc2626; }
+    </style>
+  </head>
+  <body>
+    <main id="game">
+      <div id="hud">
+        <span>Fires: <strong id="fires">0</strong></span>
+        <span>Outside fires: <strong id="outside-progress">0/15</strong></span>
+        <span>Time: <strong id="time">60</strong>s</span>
+        <span>Score: <strong id="score">0</strong></span>
+        <span>Best: <strong id="high-score">0</strong></span>
+      </div>
+      <div id="skyline"></div>
+      <div id="left-building" class="street-building"></div>
+      <div id="right-building" class="street-building"></div>
+      <div id="left-tower" class="street-building"></div>
+      <div id="right-tower" class="street-building"></div>
+      <div id="tree-left" class="tree"></div>
+      <div id="tree-right" class="tree"></div>
+      <div id="car-left" class="car" aria-label="Red car">
+        <div class="car-roof"></div>
+        <div class="car-body"></div>
+        <div class="car-wheel"></div>
+        <div class="car-wheel rear"></div>
+        <div class="car-light"></div>
+      </div>
+      <div id="car-right" class="car" aria-label="Blue car">
+        <div class="car-roof"></div>
+        <div class="car-body"></div>
+        <div class="car-wheel"></div>
+        <div class="car-wheel rear"></div>
+        <div class="car-light"></div>
+      </div>
+      <div id="building" aria-label="Burning skyscraper">
+        <div class="building-fire"></div>
+        <div class="tower-crown"><span></span></div>
+      </div>
+      <div id="interior" data-floor="1" aria-label="Skyscraper interior">
+        <section class="floor-level active" data-floor-level="1" aria-label="Floor 1 lobby">
+          <div class="interior-window"></div>
+          <div class="interior-window secondary"></div>
+          <div class="interior-elevator"></div>
+          <div class="interior-sign">LEVEL 01 &nbsp; / &nbsp; LOBBY</div>
+          <div class="interior-stair-door">STAIRS<br />↑ / ↓</div>
+          <div class="lobby-reception" role="group" aria-label="Lobby reception">
+            <div class="lobby-person receptionist" role="img" aria-label="Receptionist at the desk">
+              <span class="person-head"><span class="person-face"></span></span>
+              <span class="person-body"></span>
+              <span class="person-arm left"></span>
+              <span class="person-arm right"></span>
+              <span class="person-leg left"></span>
+              <span class="person-leg right"></span>
+            </div>
+            <div class="reception-desk">RECEPTION</div>
+          </div>
+          <div class="lobby-person scared person-left" role="img" aria-label="Scared person waiting for rescue">
+            <span class="person-head"><span class="person-face"></span></span>
+            <span class="person-body"></span>
+            <span class="person-arm left"></span>
+            <span class="person-arm right"></span>
+            <span class="person-leg left"></span>
+            <span class="person-leg right"></span>
+          </div>
+          <div class="lobby-person scared person-right" role="img" aria-label="Scared person waiting for rescue">
+            <span class="person-head"><span class="person-face"></span></span>
+            <span class="person-body"></span>
+            <span class="person-arm left"></span>
+            <span class="person-arm right"></span>
+            <span class="person-leg left"></span>
+            <span class="person-leg right"></span>
+          </div>
+          <div class="interior-light"></div>
+        </section>
+        <section class="floor-level" data-floor-level="2" aria-label="Floor 2 offices">
+          <div class="interior-stair-door">STAIRS<br />↑ / ↓</div>
+          <div class="interior-elevator"></div>
+          <div class="office-window"></div>
+          <div class="lobby-person scared office-worker worker-left" role="img" aria-label="Scared office worker at a desk">
+            <span class="person-head"><span class="person-face"></span></span>
+            <span class="person-body"></span>
+            <span class="person-arm left"></span>
+            <span class="person-arm right"></span>
+          </div>
+          <div class="lobby-person scared office-worker worker-right person-right" role="img" aria-label="Scared office worker at a desk">
+            <span class="person-head"><span class="person-face"></span></span>
+            <span class="person-body"></span>
+            <span class="person-arm left"></span>
+            <span class="person-arm right"></span>
+          </div>
+          <div class="office-desk left"><div class="office-monitor"></div></div>
+          <div class="office-desk right"><div class="office-monitor"></div></div>
+          <div class="office-divider"></div>
+          <div class="interior-sign">LEVEL 02 &nbsp; / &nbsp; OFFICES</div>
+          <div class="interior-light"></div>
+        </section>
+        <section class="floor-level" data-floor-level="3" aria-label="Floor 3 rooftop café">
+          <div class="interior-stair-door">STAIRS<br />↑ / ↓</div>
+          <div class="interior-elevator"></div>
+          <div class="roof-skyline distant" aria-hidden="true"></div>
+          <div class="roof-skyline" aria-hidden="true"></div>
+          <div class="cafe-canopy"></div>
+          <div class="cafe-tree left" role="img" aria-label="Potted rooftop tree">
+            <span class="cafe-tree-crown"></span>
+            <span class="cafe-tree-trunk"></span>
+            <span class="cafe-tree-planter"></span>
+          </div>
+          <div class="cafe-tree right" role="img" aria-label="Potted rooftop tree">
+            <span class="cafe-tree-crown"></span>
+            <span class="cafe-tree-trunk"></span>
+            <span class="cafe-tree-planter"></span>
+          </div>
+          <div class="cafe-plant left" role="img" aria-label="Rooftop planter"></div>
+          <div class="cafe-plant right" role="img" aria-label="Rooftop planter"></div>
+          <div class="cafe-server" role="group" aria-label="Rooftop café service counter">
+            <div class="lobby-person receptionist cafe-waiter" role="img" aria-label="Café waiter">
+              <span class="person-head"><span class="person-face"></span></span>
+              <span class="person-body"></span>
+              <span class="person-arm left"></span>
+              <span class="person-arm right"></span>
+              <span class="waiter-tray"></span>
+            </div>
+            <div class="cafe-counter">ROOFTOP CAFÉ</div>
+          </div>
+          <div class="lobby-person cafe-customer customer-left" role="img" aria-label="Café customer seated at a table">
+            <span class="person-head"><span class="person-face"></span></span>
+            <span class="person-body"></span>
+            <span class="person-arm left"></span>
+            <span class="person-arm right"></span>
+          </div>
+          <div class="lobby-person cafe-customer customer-right person-right" role="img" aria-label="Café customer seated at a table">
+            <span class="person-head"><span class="person-face"></span></span>
+            <span class="person-body"></span>
+            <span class="person-arm left"></span>
+            <span class="person-arm right"></span>
+          </div>
+          <div class="cafe-table left">
+            <span class="cafe-plate"><span class="cafe-cup"></span></span>
+          </div>
+          <div class="cafe-table right">
+            <span class="cafe-plate"><span class="cafe-cup"></span></span>
+          </div>
+          <div class="interior-sign">LEVEL 03 &nbsp; / &nbsp; ROOFTOP CAFÉ</div>
+        </section>
+      </div>
+      <nav id="floor-nav" aria-label="Move between building floors">
+        <div id="elevator-controls" class="transport-group" aria-label="Elevator">
+          <span class="transport-label">Elevator</span>
+          <button class="floor-button active" data-floor="1" aria-label="Elevator to floor 1, lobby" aria-pressed="true">1 Lobby</button>
+          <button class="floor-button" data-floor="2" aria-label="Elevator to floor 2, offices" aria-pressed="false">2 Offices</button>
+          <button class="floor-button" data-floor="3" aria-label="Elevator to floor 3, rooftop café" aria-pressed="false">3 Café</button>
+        </div>
+        <div id="stairs-controls" class="transport-group" aria-label="Stairs">
+          <span class="transport-label">Stairs</span>
+          <button id="stairs-down" class="stairs-button" aria-label="Go down one floor by stairs">↓ Down</button>
+          <button id="stairs-up" class="stairs-button" aria-label="Go up one floor by stairs">↑ Up</button>
+        </div>
+      </nav>
+      <div id="firefighter">
+        <div id="helmet"></div>
+        <div id="head"></div>
+        <div class="arm arm-back"></div>
+        <div id="body">
+          <div class="jacket-pocket pocket-left"></div>
+          <div class="jacket-pocket pocket-right"></div>
+        </div>
+        <div id="air-pack"></div>
+        <div id="air-hose"></div>
+        <div class="arm arm-front"></div>
+        <div id="legs">
+          <div class="leg"></div>
+          <div class="leg"></div>
+        </div>
+        <div id="boots">
+          <div class="boot"></div>
+          <div class="boot"></div>
+        </div>
+        <div id="glove"></div>
+        <div id="hose"></div>
+      </div>
+      <div id="ground"></div>
+      <div id="movement" aria-label="Firefighter movement controls">
+        <button id="move-left" aria-label="Move left">←</button>
+        <button id="enter-building" aria-label="Enter building">Enter</button>
+        <button id="move-right" aria-label="Move right">→</button>
+      </div>
+      <div id="water-stream"></div>
+      <div id="overlay">
+        <div id="panel">
+          <h1 id="title">Firehero</h1>
+          <p id="message">Extinguish exactly 15 outside fires to unlock the entrance. Inside, move close to the stairs or elevator; travel controls appear nearby. Reach the offices on floor 2 and rooftop café on floor 3.</p>
+          <button id="start">Start rescue</button>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      const game = document.querySelector("#game");
+      const building = document.querySelector("#building");
+      const interior = document.querySelector("#interior");
+      const firefighter = document.querySelector("#firefighter");
+      const enterBuildingButton = document.querySelector("#enter-building");
+      const outsideProgressCount = document.querySelector("#outside-progress");
+      const interiorFloorButtons = [...document.querySelectorAll(".floor-button")];
+      const stairsUpButton = document.querySelector("#stairs-up");
+      const stairsDownButton = document.querySelector("#stairs-down");
+      const hose = document.querySelector("#hose");
+      const overlay = document.querySelector("#overlay");
+      const panelTitle = document.querySelector("#title");
+      const message = document.querySelector("#message");
+      const start = document.querySelector("#start");
+      const fireCount = document.querySelector("#fires");
+      const timeCount = document.querySelector("#time");
+      const scoreCount = document.querySelector("#score");
+      const highScoreCount = document.querySelector("#high-score");
+      const waterStream = document.querySelector("#water-stream");
+      const keys = new Set();
+      const flameTimers = new WeakMap();
+      const OUTSIDE_FIRE_GOAL = 15;
+
+      let running = false;
+      let spraying = false;
+      let inside = false;
+      let outsideExtinguished = 0;
+      let currentFloor = 1;
+      let nearElevator = false;
+      let nearStairs = false;
+      let score = 0;
+      let highScore = Number(localStorage.getItem("firefighter-high-score")) || 0;
+      let seconds = 60;
+      let firefighterX = innerWidth / 2;
+      let lastMoveTime = 0;
+      let pointer = { x: innerWidth / 2, y: innerHeight * 0.4 };
+      let timer;
+      let spawnTimer;
+      let buildingBurnTimer;
+      highScoreCount.textContent = highScore;
+
+      for (let row = 0; row < 9; row++) {
+        for (let column = 0; column < 6; column++) {
+          const window = document.createElement("div");
+          window.className = `window${Math.random() < 0.18 ? "" : " cool"}`;
+          window.style.left = `${3 + column * 16}%`;
+          window.style.top = `${2 + row * 10.4}%`;
+          building.appendChild(window);
+        }
+      }
+
+      function firefighterPoint() {
+        const rect = firefighter.getBoundingClientRect();
+        return { x: rect.left + rect.width * 0.64, y: rect.top + rect.height * 0.51 };
+      }
+
+      function aim() {
+        const origin = firefighterPoint();
+        const dx = pointer.x - origin.x;
+        const dy = pointer.y - origin.y;
+        const angle = Math.atan2(dy, dx);
+        hose.style.transform = `rotate(${angle * 180 / Math.PI}deg)`;
+        waterStream.style.left = `${origin.x + Math.cos(angle) * 58}px`;
+        waterStream.style.top = `${origin.y + Math.sin(angle) * 58}px`;
+        waterStream.style.width = `${Math.max(0, Math.hypot(dx, dy) - 58)}px`;
+        waterStream.style.transform = `translateY(-50%) rotate(${angle}rad)`;
+      }
+
+      function updateTransportProximity() {
+        const activeLevel = interior.querySelector(".floor-level.active");
+        const isNear = (selector) => {
+          const door = activeLevel?.querySelector(selector);
+          if (!door) return false;
+          const bounds = door.getBoundingClientRect();
+          return Math.abs(firefighterX - (bounds.left + bounds.width / 2)) <= 78;
+        };
+        nearElevator = inside && isNear(".interior-elevator");
+        nearStairs = inside && isNear(".interior-stair-door");
+        game.classList.toggle("near-elevator", nearElevator);
+        game.classList.toggle("near-stairs", nearStairs);
+      }
+
+      function moveFirefighter(timestamp) {
+        const elapsed = lastMoveTime ? Math.min((timestamp - lastMoveTime) / 16.67, 2) : 1;
+        lastMoveTime = timestamp;
+        const direction = Number(keys.has("ArrowRight") || keys.has("d")) -
+          Number(keys.has("ArrowLeft") || keys.has("a"));
+        if (running && direction) {
+          firefighterX = Math.max(80, Math.min(innerWidth - 80, firefighterX + direction * 7 * elapsed));
+          firefighter.style.left = `${firefighterX}px`;
+          aim();
+        }
+        const nearDoor = Math.abs(firefighterX - innerWidth / 2) <= 58;
+        enterBuildingButton.classList.toggle("visible", running && (inside || nearDoor));
+        const remainingOutside = OUTSIDE_FIRE_GOAL - outsideExtinguished;
+        enterBuildingButton.disabled = !inside && remainingOutside > 0;
+        enterBuildingButton.textContent = inside ? "Exit" : remainingOutside > 0 ? `${remainingOutside} fires left` : "Enter";
+        enterBuildingButton.setAttribute(
+          "aria-label",
+          inside ? "Exit building" : remainingOutside > 0
+            ? `${remainingOutside} outside fires left before entry`
+            : "Enter building"
+        );
+        updateTransportProximity();
+        requestAnimationFrame(moveFirefighter);
+      }
+
+      function enterBuilding() {
+        if (!running || inside || outsideExtinguished < OUTSIDE_FIRE_GOAL ||
+            Math.abs(firefighterX - innerWidth / 2) > 58) return;
+        inside = true;
+        game.classList.add("indoors");
+        firefighter.classList.add("inside");
+        firefighterX = innerWidth / 2;
+        firefighter.style.left = `${firefighterX}px`;
+        showFloor(1);
+        document.querySelectorAll(".flame").forEach(placeFlame);
+        aim();
+      }
+
+      function leaveBuilding() {
+        if (!inside) return;
+        inside = false;
+        game.classList.remove("indoors");
+        firefighter.classList.remove("inside");
+        firefighterX = innerWidth / 2;
+        firefighter.style.left = `${firefighterX}px`;
+        document.querySelectorAll(".flame").forEach(placeFlame);
+        aim();
+      }
+
+      function showFloor(floor) {
+        if (![1, 2, 3].includes(floor)) return;
+        currentFloor = floor;
+        interior.dataset.floor = String(floor);
+        document.querySelectorAll(".floor-level").forEach((level) => {
+          level.classList.toggle("active", Number(level.dataset.floorLevel) === floor);
+        });
+        interiorFloorButtons.forEach((button) => {
+          const isActive = Number(button.dataset.floor) === floor;
+          button.classList.toggle("active", isActive);
+          button.setAttribute("aria-pressed", String(isActive));
+          button.disabled = isActive;
+        });
+        stairsUpButton.disabled = floor === 3;
+        stairsDownButton.disabled = floor === 1;
+        if (inside) document.querySelectorAll(".flame").forEach(placeFlame);
+      }
+
+      function useStairs(direction) {
+        if (!inside || !nearStairs) return;
+        showFloor(currentFloor + direction);
+      }
+
+      function useElevator(floor) {
+        if (!inside || !nearElevator) return;
+        showFloor(floor);
+      }
+
+      function placeFlame(flame) {
+        flame.dataset.scene = inside ? "inside" : "outside";
+        if (inside) flame.dataset.floor = String(currentFloor);
+        const area = (inside ? interior : building).getBoundingClientRect();
+        if (inside) {
+          const topRange = currentFloor === 3 ? [0.2, 0.42] : [0.22, 0.42];
+          flame.style.left = `${area.left + area.width * (0.12 + Math.random() * 0.76)}px`;
+          flame.style.top = `${area.top + area.height * (topRange[0] + Math.random() * topRange[1])}px`;
+          return;
+        }
+        const margin = 45;
+        flame.style.left = `${area.left + margin + Math.random() * (area.width - margin * 2)}px`;
+        flame.style.top = `${area.top + 64 + Math.random() * (area.height * 0.55)}px`;
+      }
+
+      function spawnFlame() {
+        if (!running || (!inside && outsideExtinguished >= OUTSIDE_FIRE_GOAL)) return;
+        const flame = document.createElement("div");
+        flame.className = "flame";
+        placeFlame(flame);
+        const smoke = document.createElement("span");
+        smoke.className = "smoke";
+        smoke.style.left = "15px";
+        smoke.style.top = "-25px";
+        flame.appendChild(smoke);
+        game.appendChild(flame);
+        fireCount.textContent = document.querySelectorAll(".flame").length;
+        const burnTimer = setTimeout(() => {
+          if (running && flame.isConnected) {
+            flame.classList.add("spreading");
+            if (!building.classList.contains("burning")) {
+              building.classList.add("burning");
+              buildingBurnTimer = setTimeout(() => endGame("burned"), 7000);
+            }
+          }
+        }, 4000);
+        flameTimers.set(flame, burnTimer);
+      }
+
+      function spawnWave() {
+        for (let i = 0; i < 14; i++) {
+          setTimeout(() => {
+            if (!running) return;
+            spawnFlame();
+          }, i * 160);
+        }
+      }
+
+      function spray() {
+        if (!running || !spraying) return;
+        const origin = firefighterPoint();
+        const dx = pointer.x - origin.x;
+        const dy = pointer.y - origin.y;
+        game.classList.add("spraying");
+
+        for (let i = 0; i < 4; i++) {
+          const drop = document.createElement("div");
+          drop.className = "drop";
+          const angle = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.12;
+          const dropUx = Math.cos(angle);
+          const dropUy = Math.sin(angle);
+          const velocity = 12 + Math.random() * 9;
+          const x = origin.x + dropUx * 58;
+          const y = origin.y + dropUy * 58;
+          drop.style.setProperty("--drop-size", `${3 + Math.random() * 7}px`);
+          drop.style.transform = `rotate(${angle + Math.PI / 4}rad)`;
+          drop.style.left = `${x}px`;
+          drop.style.top = `${y}px`;
+          game.appendChild(drop);
+
+          let distance = 58;
+          let age = 0;
+          let dropX = x;
+          let dropY = y;
+          const animation = setInterval(() => {
+            age++;
+            distance += velocity;
+            dropX += dropUx * velocity;
+            dropY += dropUy * velocity + age * 0.09;
+            drop.style.left = `${dropX}px`;
+            drop.style.top = `${dropY}px`;
+
+            const dropRect = drop.getBoundingClientRect();
+            for (const flame of [...document.querySelectorAll(".flame")]) {
+              const flameRect = flame.getBoundingClientRect();
+              if (dropRect.left < flameRect.right && dropRect.right > flameRect.left &&
+                  dropRect.top < flameRect.bottom && dropRect.bottom > flameRect.top) {
+                const splash = document.createElement("div");
+                splash.className = "splash";
+                splash.style.left = `${dropX - 20}px`;
+                splash.style.top = `${dropY - 20}px`;
+                game.appendChild(splash);
+                setTimeout(() => splash.remove(), 320);
+                flame.remove();
+                clearTimeout(flameTimers.get(flame));
+                flameTimers.delete(flame);
+                drop.remove();
+                clearInterval(animation);
+                score += 10;
+                scoreCount.textContent = score;
+                if (flame.dataset.scene === "outside" && outsideExtinguished < OUTSIDE_FIRE_GOAL) {
+                  outsideExtinguished++;
+                  outsideProgressCount.textContent = `${outsideExtinguished}/${OUTSIDE_FIRE_GOAL}`;
+                  if (outsideExtinguished === OUTSIDE_FIRE_GOAL) {
+                    game.classList.add("outside-cleared");
+                    document.querySelectorAll('.flame[data-scene="outside"]').forEach((remainingFlame) => {
+                      clearTimeout(flameTimers.get(remainingFlame));
+                      flameTimers.delete(remainingFlame);
+                      remainingFlame.remove();
+                    });
+                    building.classList.remove("burning");
+                    clearTimeout(buildingBurnTimer);
+                    buildingBurnTimer = null;
+                  }
+                }
+                const remainingFires = document.querySelectorAll(".flame").length;
+                fireCount.textContent = remainingFires;
+                if (remainingFires === 0) {
+                  building.classList.remove("burning");
+                  clearTimeout(buildingBurnTimer);
+                  buildingBurnTimer = null;
+                }
+                break;
+              }
+            }
+
+            if (distance > Math.max(innerWidth, innerHeight) || !running) {
+              drop.remove();
+              clearInterval(animation);
+            }
+          }, 16);
+        }
+      }
+
+      function setPointer(event) {
+        const point = event.touches ? event.touches[0] : event;
+        if (!point) return;
+        pointer = { x: point.clientX, y: point.clientY };
+        aim();
+      }
+
+      function startGame() {
+        document.querySelectorAll(".flame").forEach((flame) => {
+          clearTimeout(flameTimers.get(flame));
+          flameTimers.delete(flame);
+          flame.remove();
+        });
+        document.querySelectorAll(".drop").forEach((drop) => drop.remove());
+        building.classList.remove("burning");
+        clearTimeout(buildingBurnTimer);
+        buildingBurnTimer = null;
+        inside = false;
+        game.classList.remove("indoors");
+        game.classList.remove("outside-cleared");
+        firefighter.classList.remove("inside");
+        outsideExtinguished = 0;
+        outsideProgressCount.textContent = `0/${OUTSIDE_FIRE_GOAL}`;
+        showFloor(1);
+        firefighterX = innerWidth / 2;
+        firefighter.style.left = `${firefighterX}px`;
+        score = 0;
+        seconds = 60;
+        scoreCount.textContent = "0";
+        timeCount.textContent = "60";
+        running = true;
+        spraying = false;
+        overlay.classList.add("hidden");
+        spawnWave();
+        clearInterval(timer);
+        clearInterval(spawnTimer);
+        timer = setInterval(() => {
+          seconds--;
+          timeCount.textContent = seconds;
+          if (seconds <= 0) endGame();
+        }, 1000);
+        spawnTimer = setInterval(() => {
+          spawnFlame();
+          if (Math.random() < 0.45) spawnFlame();
+        }, 720);
+      }
+
+      function endGame(reason = "time") {
+        running = false;
+        spraying = false;
+        game.classList.remove("spraying");
+        clearInterval(timer);
+        clearInterval(spawnTimer);
+        clearTimeout(buildingBurnTimer);
+        if (score > highScore) {
+          highScore = score;
+          localStorage.setItem("firefighter-high-score", String(highScore));
+          highScoreCount.textContent = highScore;
+        }
+        panelTitle.textContent = reason === "burned" ? "Building lost!" : "Shift complete!";
+        message.textContent = reason === "burned"
+          ? `The building burned for 7 seconds. Final score: ${score}. Best score: ${highScore}.`
+          : `Time's up! You rescued for a full minute and scored ${score}. Best score: ${highScore}.`;
+        start.textContent = "Play again";
+        overlay.classList.remove("hidden");
+      }
+
+      game.addEventListener("pointermove", setPointer);
+      game.addEventListener("pointerdown", (event) => {
+        setPointer(event);
+        spraying = running;
+        game.classList.toggle("spraying", spraying);
+      });
+      window.addEventListener("pointerup", () => {
+        spraying = false;
+        game.classList.remove("spraying");
+      });
+      game.addEventListener("touchstart", (event) => {
+        event.preventDefault();
+        setPointer(event);
+        spraying = running;
+      }, { passive: false });
+      game.addEventListener("touchmove", (event) => {
+        event.preventDefault();
+        setPointer(event);
+      }, { passive: false });
+      window.addEventListener("touchend", () => {
+        spraying = false;
+        game.classList.remove("spraying");
+      });
+      start.addEventListener("click", startGame);
+      const floorNavigation = document.querySelector("#floor-nav");
+      floorNavigation.addEventListener("pointerdown", (event) => {
+        event.stopPropagation();
+      });
+      floorNavigation.addEventListener("touchstart", (event) => {
+        event.stopPropagation();
+      }, { passive: true });
+      interiorFloorButtons.forEach((button) => {
+        button.addEventListener("click", () => useElevator(Number(button.dataset.floor)));
+      });
+      stairsUpButton.addEventListener("click", () => useStairs(1));
+      stairsDownButton.addEventListener("click", () => useStairs(-1));
+      enterBuildingButton.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (inside) leaveBuilding();
+        else enterBuilding();
+      });
+      window.addEventListener("keydown", (event) => {
+        const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+        if (["ArrowUp", "w"].includes(key)) {
+          event.preventDefault();
+          if (!event.repeat) {
+            if (!inside) enterBuilding();
+            else if (nearStairs) useStairs(1);
+            else if (nearElevator) useElevator(currentFloor + 1);
+          }
+          return;
+        }
+        if (["ArrowDown", "s"].includes(key)) {
+          event.preventDefault();
+          if (!event.repeat) {
+            if (!inside) leaveBuilding();
+            else if (nearStairs) useStairs(-1);
+            else if (nearElevator) useElevator(currentFloor - 1);
+            else leaveBuilding();
+          }
+          return;
+        }
+        if (["ArrowLeft", "ArrowRight", "a", "d"].includes(key)) {
+          event.preventDefault();
+          keys.add(key);
+        }
+      });
+      window.addEventListener("keyup", (event) => {
+        const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+        keys.delete(key);
+      });
+      window.addEventListener("blur", () => keys.clear());
+      for (const [id, key] of [["move-left", "ArrowLeft"], ["move-right", "ArrowRight"]]) {
+        const button = document.querySelector(`#${id}`);
+        button.addEventListener("pointerdown", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          button.setPointerCapture(event.pointerId);
+          keys.add(key);
+        });
+        for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"]) {
+          button.addEventListener(eventName, () => keys.delete(key));
+        }
+      }
+      setInterval(spray, 50);
+      requestAnimationFrame(moveFirefighter);
+      aim();
+    </script>
+  </body>
+</html>
